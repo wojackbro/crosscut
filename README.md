@@ -57,7 +57,14 @@ there are no texture or model assets to download.
   regenerates after roughly five seconds without taking fire.
 - **Two weapons.** A rifle with controlled spray and a faster knife, plus
   bunny-hop movement and air control.
-- **Boss finale.** Hale has 460 HP, his own damage profile and six marshals.
+- **Stimpacks.** Two per chapter, `f` to use, 90 health each. A limited tactical
+  heal that refills when the next chapter starts.
+- **Headshot stagger.** A headshot that does not kill throws off the target's
+  next shot, so precision buys you breathing room.
+- **Boss finale.** Hale has 460 HP, his own damage profile and six marshals —
+  and enrages below 40% health, firing faster and hitting harder.
+- **Story journal.** Clearing a chapter files an entry you can reread from the
+  title screen or the pause menu; later chapters also open with a recap.
 - **Saved progress.** Unlocked chapter, story completion, kills and deaths are
   stored locally. No account, no server, no telemetry.
 - **Desktop first.** The game ships as an Electron app; the same build also runs
@@ -77,8 +84,11 @@ there are no texture or model assets to download.
 1. Pick **Begin the story** (or **Continue** from your highest unlocked chapter).
 2. Read the chapter briefing — it sets the place, the objective and the stakes.
 3. Clear every hostile in the level. Hostiles never respawn.
-4. The chapter outro plays; continue to the next briefing.
-5. Finish Chapter V to close the story.
+4. Use a stimpack with `f` when the fight goes badly — you carry two per
+   chapter, 90 health each. Out of combat, health also regenerates.
+5. The chapter outro plays and a journal entry is filed; continue to the next
+   briefing.
+6. Finish Chapter V to close the story.
 
 Getting shot does not end the run. Health recovers out of combat, so the rhythm
 is to break contact, heal, and re-engage — not to die in three hits. If you do go
@@ -99,6 +109,7 @@ is still standing.
 | Jump / bunny hop | Hold `Space` |
 | Reload | `r` |
 | Rifle / knife | `1` / `2` |
+| Stimpack | `f` |
 | Field log | `Tab` |
 | Pause | `Esc` |
 | Fullscreen (app) | `F11` |
@@ -184,7 +195,7 @@ https://crosscut-v4xmld.freebuff.site.
 | Path | Purpose |
 | --- | --- |
 | `src/shared/campaign.ts` | Chapters, story text, radio lines, enemy archetypes, health tuning, lighting |
-| `src/shared/game.ts` | Combat, enemy AI, chapter phases, regeneration, retry |
+| `src/shared/game.ts` | Combat, enemy AI, chapter phases, stimpacks, enrage, retry |
 | `src/shared/physics.ts` | Movement, collision, weapon spray, input validation |
 | `src/shared/navigation.ts` | Ground navigation graph used by enemies |
 | `src/shared/world.ts` | Arena geometry, cover, spawn points, ray tests |
@@ -204,9 +215,11 @@ bun test tests
 bun run build
 ```
 
-The 26 tests cover movement and collision, campaign phase transitions, permanent
-enemy deaths, death and retry, health regeneration, damage tuning, ammo and fire
-rate, input flooding, progress persistence, and navigation between every spawn.
+The 31 tests cover movement and collision, campaign phase transitions, permanent
+enemy deaths, death and retry, health regeneration, stimpack charges, headshot
+stagger, the boss enrage, accuracy counters, damage tuning, ammo and fire rate,
+input flooding, progress persistence, story data and navigation between every
+spawn.
 
 ## Notes
 

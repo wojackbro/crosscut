@@ -97,7 +97,10 @@ export type Chapter = {
   enemies: EnemyKind[]
   spawns: { x: number; z: number }[]
   story: string[]
+  recap?: string
   radio: { at: number; text: string }[]
+  bossRadio?: string
+  journal: { title: string; body: string }
   outro: string[]
   clearTitle: string
   downLine: string
@@ -132,6 +135,10 @@ export const chapters: Chapter[] = [
     ],
     clearTitle: 'The yard is quiet.',
     downLine: 'The gravel takes you. When you come to, you are back at the gate, and the pickets have not moved.',
+    journal: {
+      title: 'Yard channel',
+      body: 'Mara’s message, looping on the dead handset: “They found a seam under the south wall. Do not come.” Nine days of nothing before it. The battery is nearly flat.',
+    },
     mood: {
       sky: 0xc6d2cc,
       fog: 0xc6d2cc,
@@ -152,6 +159,7 @@ export const chapters: Chapter[] = [
     place: 'Crew workshop',
     time: '09:15',
     objective: 'Sweep the workshop',
+    recap: 'The gate is behind you and the workshop lights are still on.',
     start: { x: 0, z: 13, yaw: 0 },
     enemies: ['scav', 'raider', 'raider', 'raider', 'raider', 'raider', 'raider', 'raider'],
     spawns: [p(-20, 4), p(-15, -4), p(-5, -5), p(4, 4), p(14, -4), p(20, -7), p(-6, -13), p(8, -19)],
@@ -162,6 +170,7 @@ export const chapters: Chapter[] = [
     radio: [
       { at: 6, text: 'Ash Line. We have a cutter in the workshop. Close the north door.' },
       { at: 3, text: 'Rook — the log. Take the log, not the fight.' },
+      { at: 1, text: 'Ash Line, fall back to the cut. Fall back!' },
     ],
     outro: [
       'The workshop falls quiet. You pull Mara’s log onto a courier drive and pocket it.',
@@ -169,6 +178,10 @@ export const chapters: Chapter[] = [
     ],
     clearTitle: 'The workshop is yours.',
     downLine: 'A rifle butt, then the floor. You wake under the workbench with a headache and a second chance.',
+    journal: {
+      title: 'Mara’s last log',
+      body: 'Forty seconds, recorded at the terminal: “Hale’s crew cut the survey seals this morning. The old company buried the south shaft for a reason. If they pull the supports, the whole terrace comes down on the pump room. I am going down to stop them.”',
+    },
     mood: {
       sky: 0xaebcbb,
       fog: 0xaebcbb,
@@ -189,6 +202,7 @@ export const chapters: Chapter[] = [
     place: 'Storage cut',
     time: '13:30',
     objective: 'Break the cut',
+    recap: 'Mara’s log names the seam. The lamps lead down to the storage cut.',
     start: { x: 21, z: -18, yaw: 2.28 },
     enemies: ['scav', 'scav', 'raider', 'raider', 'raider', 'raider', 'marshal', 'marshal', 'marshal', 'marshal'],
     spawns: [p(-21, 18), p(-20, 4), p(-17, 11), p(-15, 15), p(-15, -13), p(-5, 5), p(4, -7), p(14, -4), p(18, 18), p(0, -19)],
@@ -199,6 +213,7 @@ export const chapters: Chapter[] = [
     radio: [
       { at: 7, text: 'Marshals, front. The cutter is not carrying anything worth your life.' },
       { at: 4, text: 'Rook. Your sister went down the ramp an hour ago. She was not walking.' },
+      { at: 2, text: 'The ramp is giving! Get off the ramp!' },
     ],
     outro: [
       'The cut is yours. The ramp holds, for now. Under the gantry you find the crew roster: six names crossed out, one circled. Mara.',
@@ -206,6 +221,10 @@ export const chapters: Chapter[] = [
     ],
     clearTitle: 'The cut holds.',
     downLine: 'You wake against a container with your ears ringing. The gantry is still groaning — and still there.',
+    journal: {
+      title: 'The crew roster',
+      body: 'Six names crossed out in pencil — the night shift. One circled: MARA VOSS, pump room, 18:00. Underneath, in a different hand: “She went lower.”',
+    },
     mood: {
       sky: 0xd3ab83,
       fog: 0xd3ab83,
@@ -226,6 +245,7 @@ export const chapters: Chapter[] = [
     place: 'Lower terraces',
     time: '17:05',
     objective: 'Reach the pump room',
+    recap: 'The cut holds. The ramp drops two hundred steps into concrete the company never mapped.',
     start: { x: 0, z: -19, yaw: Math.PI },
     enemies: ['raider', 'raider', 'marshal', 'marshal', 'marshal', 'marshal', 'marshal', 'raider', 'raider', 'raider', 'marshal', 'marshal'],
     spawns: [p(-21, 18), p(-20, 4), p(-17, 11), p(-15, 15), p(6, 16), p(18, 18), p(21, 13), p(20, -7), p(14, -4), p(4, 4), p(-5, 5), p(-10, 8)],
@@ -236,6 +256,7 @@ export const chapters: Chapter[] = [
     radio: [
       { at: 9, text: 'This is the pump room. She is not talking. She keeps looking at the floor.' },
       { at: 5, text: 'Rook, the floor is moving. Whatever she was warning them about — it is awake.' },
+      { at: 2, text: 'The pumps just stopped. Rook, the pumps stopped.' },
     ],
     outro: [
       'The pump room is open. Mara’s jacket is on the hook, her radio still warm. She is not here — she is lower, at the face, with Hale.',
@@ -243,6 +264,10 @@ export const chapters: Chapter[] = [
     ],
     clearTitle: 'The pump room is empty.',
     downLine: 'The water is colder than you expect. You climb back up the steps and start again.',
+    journal: {
+      title: 'The pump room',
+      body: 'Mara’s jacket on the hook, her radio still warm. The pumps are running dry. Chalk on the wall, in her hand: “Hale is at the face. Do not follow me. — M.”',
+    },
     mood: {
       sky: 0x7f959a,
       fog: 0x7f959a,
@@ -263,6 +288,7 @@ export const chapters: Chapter[] = [
     place: 'The seam',
     time: '21:40',
     objective: 'Put down Hale',
+    recap: 'The pump room was empty. Only the last stair is left.',
     start: { x: 0, z: 13, yaw: 0 },
     enemies: ['foreman', 'marshal', 'marshal', 'marshal', 'marshal', 'marshal', 'marshal'],
     spawns: [p(0, -19), p(-15, 15), p(18, 18), p(-20, 4), p(20, -7), p(-5, 5), p(4, -7)],
@@ -274,13 +300,19 @@ export const chapters: Chapter[] = [
       { at: 4, text: 'Hale, the supports. The supports are moving.' },
       { at: 1, text: 'Rook — the seam. Close the seam.' },
     ],
+    bossRadio: 'Hale is not slowing down. He has the whole seam behind him.',
     outro: [
       'Hale goes down in the gravel. The supports creak, then hold.',
       'Behind the seam, on the radio channel, a woman’s voice — tired, annoyed, alive: “Rook. You took your time.”',
       'You wedge the seam shut with the Foreman’s own steel and climb the two hundred steps with your sister’s voice in your ear. The Quarry is quiet again. Not empty. Quiet.',
+      'Above you, the shift horn sounds for the first time in nine days.',
     ],
     clearTitle: 'The Quarry is quiet.',
     downLine: 'Hale steps back and lets the dark have you. You wake at the top of the stairs with his voice still in the room.',
+    journal: {
+      title: 'The seam',
+      body: 'The shaft the company sealed in 1974, propped open with stolen pit supports. Behind it, a cavity the survey maps leave blank. Hale’s last entry in the job book: “Worth a whole crew.”',
+    },
     mood: {
       sky: 0x223039,
       fog: 0x223039,

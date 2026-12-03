@@ -29,7 +29,7 @@ const logo = `<svg class="brand-mark" viewBox="0 0 36 32" aria-hidden="true"><pa
 
 $('app').innerHTML = `
  <div id="menu" class="menu">
-  <header>${logo}<span class="wordmark">Crosscut</span><div class="header-right"><button id="logButton" class="quiet">Chapters</button></div></header>
+  <header>${logo}<span class="wordmark">Crosscut</span><div class="header-right"><button id="journalButton" class="quiet">Journal</button><button id="logButton" class="quiet">Chapters</button></div></header>
   <main class="entry">
    <div class="eyebrow"><span class="live-dot"></span> A Quarry story</div>
    <h1>Cross<br>cut.</h1>
@@ -51,9 +51,10 @@ $('app').innerHTML = `
   <div id="crosshair"><i></i><i></i><i></i><i></i></div>
   <div id="hitmarker"></div>
   <div id="damage"></div>
+  <div id="healFlash"></div>
   <div id="killConfirm"></div>
   <div id="radio" role="status"></div>
-  <div class="health"><span class="health-icon">+</span><span id="health">${MAX_HEALTH}</span><div class="health-track"><i id="healthBar"></i></div></div>
+  <div class="health"><span class="health-icon">+</span><span id="health">${MAX_HEALTH}</span><div class="health-track"><i id="healthBar"></i></div><div class="stimms" id="stimms"><kbd>f</kbd><span id="stimmsCount">2</span><small>stims</small></div></div>
   <div class="weapon"><div class="weapon-title"><span id="weaponName">Ak-47</span><kbd id="weaponKey">1</kbd></div><div id="ammo">30 <small>/ 30</small></div><div id="reloadProgress"><i></i></div></div>
   <div class="game-bottom"><span id="speed"></span><span><kbd>tab</kbd> Field log <kbd>esc</kbd> Pause</span></div>
  </div>
@@ -90,7 +91,7 @@ $('app').innerHTML = `
   </article>
  </div>
 
- <div id="pause" class="scrim" hidden><section class="dialog compact"><div class="eyebrow" id="pauseChapter">Crosscut</div><h2>Paused.</h2><button id="resume" class="primary">Resume ${icon('arrow')}</button><button id="freeLook" class="secondary" hidden>Play without mouse capture</button><button id="pauseSettings" class="secondary">Settings</button><button id="restartChapter" class="secondary">Restart chapter</button><button id="leave" class="quiet">Return to the title</button></section></div>
+ <div id="pause" class="scrim" hidden><section class="dialog compact"><div class="eyebrow" id="pauseChapter">Crosscut</div><h2>Paused.</h2><button id="resume" class="primary">Resume ${icon('arrow')}</button><button id="freeLook" class="secondary" hidden>Play without mouse capture</button><button id="pauseSettings" class="secondary">Settings</button><button id="pauseJournal" class="secondary">Journal</button><button id="restartChapter" class="secondary">Restart chapter</button><button id="leave" class="quiet">Return to the title</button></section></div>
 
  <div id="scoreboard" class="scrim" hidden><section class="dialog score-dialog"><div class="dialog-heading"><div><div class="eyebrow" id="logKicker">Chapter I</div><h2>Field log</h2></div><span id="logCount"></span></div><div class="log-head"><span>Hostile</span><span>Status</span></div><div id="logRows"></div></section></div>
 
@@ -165,6 +166,7 @@ let lastReload = 0
 let lastPhase: Phase = 'briefing'
 let radioShown: boolean[] = []
 let pending = 0
+let bossAnnounced = false
 let freeLook = false
 let captureFailed = false
 let modalFromPause = false
@@ -256,7 +258,11 @@ function openBriefing(index: number) {
   world.updatePlayers([], 'you')
   $('briefKicker').textContent = `Chapter ${chapter.number} · ${chapter.place} · ${chapter.time}`
   $('briefTitle').textContent = chapter.heading
-  $('briefStory').innerHTML = chapter.story.map((line) => `<p>${esc(line)}</p>`).join('')
+  const recap = chapter.recap
+    ? `<p class="recap">Previously — ${esc(chapter.recap)}</p>`
+    : ''
+  $('briefStory').innerHTML =
+    recap + chapter.story.map((line) => `<p>${esc(line)}</p>`).join('')
   $('briefObjective').textContent = `${chapter.objective} — ${chapter.enemies.length} hostiles`
   for (const id of ['menu', 'hud', 'pause', 'cleared', 'dead', 'scoreboard'])
     $(id).hidden = true
@@ -277,6 +283,7 @@ function startChapter(index: number) {
   lastReload = 0
   lastPhase = 'playing'
   radioShown = []
+  bossAnnounced = false
   tab = false
   clearInput()
   world.setMood(chapters[pending].mood)
@@ -324,9 +331,13 @@ function chapterCleared() {
   $('clearKicker').textContent = `Chapter ${chapter.number} · ${chapter.place} · complete`
   $('clearTitle').textContent = chapter.clearTitle
   $('clearStory').innerHTML = chapter.outro.map((line) => `<p>${esc(line)}</p>`).join('')
+  const accuracy = you.shots
+    ? Math.round((you.hits / you.shots) * 100) + '%'
+    : '—'
   $('clearStats').innerHTML = [
     [formatTime(session.game.elapsed), 'Time'],
     [String(you.kills), 'Hostiles down'],
+    [accuracy, 'Accuracy'],
     [String(you.deaths), 'Deaths'],
   ]
     .map(([value, label]) => `<div><strong>${value}</strong><span>${label}</span></div>`)
@@ -426,11 +437,29 @@ function controls() {
       ['Jump / bunny hop', 'Hold space'],
       ['Reload', 'r'],
       ['Rifle / knife', '1 / 2'],
+      ['Stimpack', 'f'],
       ['Field log', 'tab'],
       ['Pause', 'esc'],
     ]
       .map(([label, key]) => `<div><dt>${label}</dt><dd>${key}</dd></div>`)
       .join('')}</dl><p class="record-note">Your health does not reset between fights — it recovers slowly when you stay out of fire. If you go down, the chapter starts over. Progress is kept.</p>`,
+  )
+}
+function journal() {
+  modalFromPause = !$('pause').hidden
+  const entries = chapters.filter(
+    (_, index) => progress.completed || index < progress.chapter,
+  )
+  openModal(
+    'Journal',
+    entries.length
+      ? entries
+          .map(
+            (chapter) =>
+              `<div class="journal-entry"><div class="story-kicker">Chapter ${chapter.number} · ${esc(chapter.journal.title)}</div><p>${esc(chapter.journal.body)}</p></div>`,
+          )
+          .join('')
+      : '<p class="journal-empty">No entries yet. Clear a chapter and whatever you find will be written here.</p>',
   )
 }
 function chapterList() {
@@ -450,6 +479,8 @@ $('settings').onclick = settings
 $('pauseSettings').onclick = settings
 $('controls').onclick = controls
 $('logButton').onclick = chapterList
+$('journalButton').onclick = journal
+$('pauseJournal').onclick = journal
 $('modalClose').onclick = () => {
   $('modal').hidden = true
   if (modalFromPause && running() === false && !$('pause').hidden) modalFromPause = false
@@ -488,6 +519,7 @@ window.addEventListener('keydown', (e) => {
   keys.add(e.code)
   if (e.code === 'Digit1') weapon = 'rifle'
   if (e.code === 'Digit2') weapon = 'knife'
+  if (e.code === 'KeyF') useStim()
   if (e.code === 'KeyR') reload = true
 })
 window.addEventListener('keyup', (e) => {
@@ -564,6 +596,13 @@ function updateLog() {
   $('scoreboard').hidden = false
 }
 
+function useStim() {
+  if (!running()) return
+  const result = session.game.useStimpack()
+  if (result === 'empty') toast('No stimpacks left this chapter.')
+  else if (result === 'full') toast('Health is already full.')
+}
+
 function displayHud() {
   if (!local || !latest) return
   const p = local
@@ -575,6 +614,8 @@ function displayHud() {
   $('health').textContent = String(Math.ceil(p.health))
   $('healthBar').style.width = Math.max(0, (p.health / MAX_HEALTH) * 100) + '%'
   $('healthBar').className = p.health / MAX_HEALTH <= 0.35 ? 'low' : ''
+  $('stimmsCount').textContent = String(p.stimms)
+  $('stimms').className = 'stimms' + (p.stimms === 0 ? ' empty' : '')
   $('weaponName').textContent = weapon === 'rifle' ? 'Ak-47' : 'Knife'
   $('weaponKey').textContent = weapon === 'rifle' ? '1' : '2'
   $('ammo').innerHTML =
@@ -629,6 +670,12 @@ function receive(s: Snapshot) {
         if (d < 34) sound.shot(true)
       }
     }
+    if (e.type === 'heal') {
+      sound.heal()
+      $('healFlash').classList.remove('flash')
+      void $('healFlash').offsetWidth
+      $('healFlash').classList.add('flash')
+    }
     if (e.type === 'kill') {
       const killer = s.players.find((x) => x.id === e.killer)?.name ?? 'Ash Line'
       const victim = s.players.find((x) => x.id === e.victim)?.name ?? 'Unknown'
@@ -656,6 +703,18 @@ function receive(s: Snapshot) {
       showRadio(line.text)
     }
   })
+
+  const boss = s.players.find((p) => p.kind === 'foreman')
+  if (
+    chapter.bossRadio &&
+    boss &&
+    boss.health > 0 &&
+    boss.health <= boss.maxHealth * 0.4 &&
+    !bossAnnounced
+  ) {
+    bossAnnounced = true
+    showRadio(chapter.bossRadio)
+  }
 
   if (lastPhase !== s.phase) {
     lastPhase = s.phase

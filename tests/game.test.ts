@@ -224,6 +224,80 @@ describe('campaign', () => {
     expect(you.p.ammo).toBeLessThan(18)
   })
 
+  test('stimpacks heal a limited amount and refill next chapter', () => {
+    const game = start()
+    const you = game.actors.get('you')!
+    you.p.health = 100
+    expect(game.useStimpack()).toBe('used')
+    expect(you.p.health).toBe(190)
+    expect(you.p.stimms).toBe(1)
+    expect(game.events.some((e) => e.type === 'heal')).toBe(true)
+    expect(game.useStimpack()).toBe('used')
+    expect(you.p.health).toBe(MAX_HEALTH)
+    expect(you.p.stimms).toBe(0)
+    expect(game.useStimpack()).toBe('empty')
+    expect(start(1).useStimpack()).toBe('full')
+    for (const actor of game.actors.values())
+      if (actor.p.bot) actor.p.health = 0
+    game.tick()
+    game.advance()
+    expect(game.actors.get('you')!.p.stimms).toBe(2)
+  })
+
+  test('a headshot delays the target when it survives', () => {
+    const game = start()
+    const you = game.actors.get('you')!
+    const enemy = game.actors.get('scav-0')!
+    Object.assign(you.p, body(0, 0, 12), { yaw: 0, pitch: 0, protectedUntil: 0 })
+    Object.assign(enemy.p, body(0, 0, 7), { health: 90, protectedUntil: 0 })
+    enemy.nextShot = 0
+    you.input = { ...idleInput(), pitch: 0 }
+    game.fire(you)
+    expect(enemy.p.health).toBe(46)
+    expect(enemy.nextShot).toBeGreaterThan(game.time + 0.4)
+  })
+
+  test('the Foreman enrages below forty percent health', () => {
+    const game = start(4)
+    const boss = game.actors.get('foreman-0')!
+    const you = game.actors.get('you')!
+    Object.assign(you.p, body(0, 0, 12), {
+      health: MAX_HEALTH,
+      protectedUntil: 0,
+    })
+    Object.assign(boss.p, body(0, 0, 7), {
+      yaw: Math.PI,
+      pitch: -0.14,
+      health: boss.p.maxHealth * 0.3,
+    })
+    boss.nextShot = 0
+    boss.input = { ...idleInput(), yaw: Math.PI, pitch: -0.14 }
+    const before = game.time
+    game.fire(boss)
+    const lost = MAX_HEALTH - you.p.health
+    expect(lost).toBeGreaterThan(enemyTypes.foreman.damage)
+    expect(boss.nextShot - before).toBeCloseTo(
+      enemyTypes.foreman.interval * 0.72,
+      5,
+    )
+  })
+
+  test('shots and hits feed the chapter accuracy', () => {
+    const game = start()
+    const you = game.actors.get('you')!
+    const enemy = game.actors.get('scav-0')!
+    Object.assign(you.p, body(0, 0, 12), { yaw: 0, pitch: -0.14, protectedUntil: 0 })
+    Object.assign(enemy.p, body(0, 0, 7), { health: 90, protectedUntil: 0 })
+    you.input = { ...idleInput(), pitch: -0.14 }
+    game.fire(you)
+    expect(you.p.shots).toBe(1)
+    expect(you.p.hits).toBe(1)
+    you.p.yaw = Math.PI
+    game.fire(you)
+    expect(you.p.shots).toBe(2)
+    expect(you.p.hits).toBe(1)
+  })
+
   test('input flooding cannot speed up the simulation', () => {
     const game = start()
     const you = game.actors.get('you')!
@@ -254,6 +328,18 @@ describe('chapters', () => {
       expect(chapter.spawns.length).toBe(chapter.enemies.length)
       expect(chapter.title.length).toBeGreaterThan(0)
     }
+  })
+
+  test('story follow-ups carry recaps, journals and a boss callout', () => {
+    for (const chapter of chapters.slice(1))
+      expect((chapter.recap ?? '').length).toBeGreaterThan(10)
+    for (const chapter of chapters) {
+      expect(chapter.journal.title.length).toBeGreaterThan(0)
+      expect(chapter.journal.body.length).toBeGreaterThan(30)
+      expect(chapter.radio.length).toBeGreaterThanOrEqual(2)
+    }
+    expect(chapters[4].bossRadio?.length).toBeGreaterThan(10)
+    expect(chapters[4].outro.length).toBeGreaterThanOrEqual(4)
   })
 
   test('the finale has a boss with a real health pool', () => {

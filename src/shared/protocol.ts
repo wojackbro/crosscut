@@ -15,6 +15,9 @@ export type Player = Body & {
   deaths: number
   weapon: Weapon
   ammo: number
+  stimms: number
+  shots: number
+  hits: number
   reloadUntil: number
   protectedUntil: number
   ack: number
@@ -40,6 +43,7 @@ export type GameEvent =
       weapon: Weapon
       head: boolean
     }
+  | { type: 'heal'; amount: number }
   | { type: 'phase'; phase: Phase }
 
 export type Snapshot = {

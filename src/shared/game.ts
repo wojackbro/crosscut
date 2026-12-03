@@ -95,6 +95,9 @@ export class Game {
         deaths: 0,
         weapon: 'rifle',
         ammo: 30,
+        stimms: 2,
+        shots: 0,
+        hits: 0,
         reloadUntil: 0,
         protectedUntil: 0,
         ack: 0,
@@ -137,6 +140,9 @@ export class Game {
       health: MAX_HEALTH,
       maxHealth: MAX_HEALTH,
       ammo: 30,
+      stimms: 2,
+      shots: 0,
+      hits: 0,
       reloadUntil: 0,
       kills: 0,
       deaths: 0,
@@ -185,6 +191,19 @@ export class Game {
   advance() {
     if (this.phase === 'playing') return
     if (this.chapterIndex < chapters.length - 1) this.start(this.chapterIndex + 1)
+  }
+
+  // A limited tactical heal: two per chapter, 90 health, never above the cap.
+  useStimpack(): 'used' | 'empty' | 'full' | 'blocked' {
+    if (this.phase !== 'playing') return 'blocked'
+    const you = this.actors.get('you')
+    if (!you || you.p.health <= 0) return 'blocked'
+    if (you.p.stimms <= 0) return 'empty'
+    if (you.p.health >= MAX_HEALTH) return 'full'
+    you.p.stimms--
+    you.p.health = Math.min(MAX_HEALTH, you.p.health + 90)
+    this.events.push({ type: 'heal', amount: 90 })
+    return 'used'
   }
 
   enqueue(id: string, inputs: Input[]) {
@@ -273,7 +292,11 @@ export class Game {
     const p = actor.p
     const stats = actor.kind ? enemyTypes[actor.kind] : undefined
     const knife = p.weapon === 'knife'
-    actor.nextShot = this.time + (stats ? stats.interval : knife ? 0.46 : 0.11)
+    const enraged =
+      actor.kind === 'foreman' && p.health <= p.maxHealth * 0.4
+    actor.nextShot =
+      this.time +
+      (stats ? stats.interval * (enraged ? 0.72 : 1) : knife ? 0.46 : 0.11)
     actor.lastFire = this.time
     p.protectedUntil = 0
     if (!knife) p.ammo--
@@ -283,6 +306,7 @@ export class Game {
       p.pitch + (knife ? 0 : recoil.pitch),
     )
     p.shot++
+    p.shots++
     const origin = { x: p.x, y: p.y + EYE, z: p.z }
     let distance = Math.min(knife ? 2.25 : 90, wallDistance(origin, dir))
     let victim: Actor | undefined
@@ -321,8 +345,9 @@ export class Game {
 
     if (!victim) return
     const v = victim.p
+    p.hits++
     const damage = stats
-      ? stats.damage * (head ? 1.4 : 1)
+      ? stats.damage * (enraged ? 1.2 : 1) * (head ? 1.4 : 1)
       : knife
         ? PLAYER_DAMAGE.knife
         : head
@@ -330,7 +355,12 @@ export class Game {
           : PLAYER_DAMAGE.rifle
     v.health = Math.max(0, v.health - Math.round(damage))
     victim.lastDamage = this.time
-    if (v.health > 0) return
+    if (v.health > 0) {
+      // A headshot throws off the next shot instead of only adding damage.
+      if (head && v.bot)
+        victim.nextShot = Math.max(victim.nextShot, this.time + 0.45)
+      return
+    }
 
     p.kills++
     if (!v.bot) v.deaths++

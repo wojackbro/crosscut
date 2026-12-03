@@ -72,6 +72,10 @@ export class Sound {
     setTimeout(() => this.noise(0.09, 0.13, 1700), 700)
     setTimeout(() => this.noise(0.05, 0.15, 5000), 1400)
   }
+  heal() {
+    this.tone(520, 780, 0.18, 0.1)
+    setTimeout(() => this.tone(780, 1040, 0.2, 0.08), 110)
+  }
   step(time: number, speed: number) {
     if (time - this.lastStep > Math.max(0.2, 0.43 - speed * 0.013)) {
       this.noise(0.065, 0.045, 650)
