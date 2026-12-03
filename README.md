@@ -215,11 +215,11 @@ bun test tests
 bun run build
 ```
 
-The 31 tests cover movement and collision, campaign phase transitions, permanent
+The 34 tests cover movement and collision, campaign phase transitions, permanent
 enemy deaths, death and retry, health regeneration, stimpack charges, headshot
 stagger, the boss enrage, accuracy counters, damage tuning, ammo and fire rate,
-input flooding, progress persistence, story data and navigation between every
-spawn.
+input flooding, chapter-transition and retry input, progress persistence, story
+data and navigation between every spawn.
 
 ## Notes
 
