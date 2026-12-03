@@ -2,6 +2,7 @@ import * as T from 'three'
 import { mergeGeometries } from 'three/addons/utils/BufferGeometryUtils.js'
 import { boxes, type Vec3 } from '../shared/world'
 import { EYE, spray, type Weapon } from '../shared/physics'
+import { enemyTypes, type Mood } from '../shared/campaign'
 import type { GameEvent, Player } from '../shared/protocol'
 const colors = {
   stone: 0xc5ab88,
@@ -32,6 +33,8 @@ export class World {
   aim = 0
   lastY = 0
   wasGrounded = false
+  hemi: T.HemisphereLight
+  sun: T.DirectionalLight
   fov = 85
   time = 0
   menu = true
@@ -49,8 +52,9 @@ export class World {
     this.renderer.shadowMap.type = T.PCFShadowMap
     this.scene.background = new T.Color(0xb5ccce)
     this.scene.fog = new T.Fog(0xb5ccce, 55, 130)
-    this.scene.add(new T.HemisphereLight(0xdceefd, 0x9b7958, 2.8))
-    const sun = new T.DirectionalLight(0xffe3af, 3.3)
+    this.hemi = new T.HemisphereLight(0xdceefd, 0x9b7958, 2.8)
+    this.scene.add(this.hemi)
+    const sun = (this.sun = new T.DirectionalLight(0xffe3af, 3.3))
     sun.position.set(-28, 46, 23)
     sun.castShadow = true
     sun.shadow.mapSize.set(2048, 2048)
@@ -96,6 +100,23 @@ export class World {
     this.camera.updateProjectionMatrix()
     this.viewCamera.aspect = w / h
     this.viewCamera.updateProjectionMatrix()
+  }
+  // Each chapter has its own light and weather so the levels read differently
+  // without rebuilding the arena.
+  setMood(mood: Mood) {
+    if (this.scene.background instanceof T.Color)
+      this.scene.background.setHex(mood.sky)
+    if (this.scene.fog instanceof T.Fog) {
+      this.scene.fog.color.setHex(mood.fog)
+      this.scene.fog.near = mood.near
+      this.scene.fog.far = mood.far
+    }
+    this.renderer.toneMappingExposure = mood.exposure
+    this.sun.intensity = mood.sun
+    this.sun.color.setHex(mood.sunColor)
+    this.hemi.intensity = mood.hemi
+    this.hemi.color.setHex(mood.hemiSky)
+    this.hemi.groundColor.setHex(mood.hemiGround)
   }
   buildMap() {
     const batches = new Map<number, T.BufferGeometry[]>()
@@ -346,16 +367,21 @@ export class World {
   actor(p: Player) {
     const root = new T.Group(),
       part = this.part.bind(this, root)
-    part(0, 1.04, 0, 0.58, 0.52, 0.32, 0x3f6563)
+    const kind = p.kind ? enemyTypes[p.kind] : undefined
+    const vest = kind?.vest ?? 0x3f6563
+    const helmet = kind?.helmet ?? 0x3a5350
+    const accent = kind?.accent ?? 0xd6a364
+    root.scale.setScalar(kind?.scale ?? 1)
+    part(0, 1.04, 0, 0.58, 0.52, 0.32, vest)
     part(0, 1.05, -0.18, 0.46, 0.34, 0.075, 0x263c3c)
     for (const x of [-0.15, 0, 0.15])
       part(x, 1.03, -0.24, 0.12, 0.19, 0.08, 0x607f71)
     part(0, 1.47, 0, 0.36, 0.35, 0.33, 0xb79b7a)
-    part(0, 1.66, 0, 0.43, 0.14, 0.4, 0x3a5350)
+    part(0, 1.66, 0, 0.43, 0.14, 0.4, helmet)
     part(0, 1.52, -0.18, 0.34, 0.09, 0.04, 0x263536)
     part(0, 1.58, -0.23, 0.45, 0.04, 0.09, 0x3a5350)
-    part(0.3, 1.17, 0, 0.08, 0.15, 0.2, 0xd6a364)
-    part(-0.3, 1.17, 0, 0.08, 0.15, 0.2, 0xd6a364)
+    part(0.3, 1.17, 0, 0.08, 0.15, 0.2, accent)
+    part(-0.3, 1.17, 0, 0.08, 0.15, 0.2, accent)
     const legs: T.Group[] = [],
       arms: T.Group[] = []
     for (const side of [-1, 1]) {
@@ -367,7 +393,7 @@ export class World {
       legs.push(leg)
       const arm = new T.Group()
       arm.position.set(side * 0.37, 1.2, 0)
-      this.part(arm, 0, -0.21, -0.08, 0.2, 0.43, 0.22, 0x4c6b5c, -0.4)
+      this.part(arm, 0, -0.21, -0.08, 0.2, 0.43, 0.22, vest, -0.4)
       this.part(arm, 0, -0.37, -0.18, 0.18, 0.15, 0.18, 0x283c36)
       root.add(arm)
       arms.push(arm)
@@ -394,10 +420,12 @@ export class World {
       if (p.id === localId) continue
       seen.add(p.id)
       const a = this.players.get(p.id) ?? this.actor(p)
-      a.root.visible = p.health > 0
-      a.shadow.visible = p.health > 0
-      a.root.position.set(p.x, p.y, p.z)
+      const alive = p.health > 0
+      a.root.visible = true
+      a.shadow.visible = true
+      a.root.position.set(p.x, alive ? p.y : p.y + 0.22, p.z)
       a.root.rotation.y = p.yaw
+      a.root.rotation.z = alive ? 0 : 1.5
       a.shadow.position.set(p.x, 0.018, p.z)
       a.shadow.scale.setScalar(1 + Math.max(0, p.y) * 0.1)
       const walk = Math.min(1, Math.hypot(p.vx, p.vz) / 6)

@@ -1,54 +1,105 @@
 import { expect, test } from 'bun:test'
-import { SoloSession, readStats } from '../src/shared/session'
-import { idleInput } from '../src/shared/physics'
+import {
+  SoloSession,
+  readProgress,
+  saveProgress,
+} from '../src/shared/session'
+import { body, idleInput } from '../src/shared/physics'
 import { route } from '../src/shared/navigation'
 import { spawns } from '../src/shared/world'
+import { chapters, MAX_HEALTH } from '../src/shared/campaign'
+
 const memory = () => {
   const values = new Map<string, string>()
-  return { getItem: (k: string) => values.get(k) ?? null, setItem: (k: string, v: string) => { values.set(k, v) } }
-}
-test('pause freezes physics, bots, reloads and the round clock', () => {
-  const s = new SoloSession('Player', memory())
-  const before = s.game.snapshot()
-  for (let i = 0; i < 600; i++) s.step({ ...idleInput(), fire: true, forward: 1 })
-  expect(s.game.snapshot()).toEqual(before)
-  s.paused = false
-  s.step(idleInput())
-  expect(s.game.time).toBeGreaterThan(0)
-  s.paused = true
-  const paused = s.game.snapshot()
-  for (let i = 0; i < 600; i++) s.step(idleInput())
-  expect(s.game.snapshot()).toEqual(paused)
-})
-test('completed rounds save once and survive a new session', () => {
-  const store = memory(), s = new SoloSession('Player', store)
-  const player = s.game.actors.get('you')!
-  player.p.kills = 25
-  player.earned.kills = 25
-  player.joined = -20
-  s.paused = false
-  s.step(idleInput())
-  for (let i = 0; i < 30; i++) s.step(idleInput())
-  s.finish()
-  new SoloSession('Player', store)
-  expect(readStats(store)).toEqual({ kills: 25, deaths: 0, wins: 1, matches: 1 })
-})
-test('opponents can navigate between every arena spawn', () => {
-  for (let i = 0; i < spawns.length; i++) for (let j = 0; j < spawns.length; j++)
-    if (i !== j) expect(route(spawns[i], spawns[j]).length).toBeGreaterThan(0)
-})
-test('bots play a full local round and restart with clean scores', () => {
-  const s = new SoloSession('Player', memory())
-  s.paused = false
-  let ended = false, restarted = false, botKills = 0
-  const firstRound = s.game.roundId
-  for (let i = 0; i < 16000; i++) {
-    const snapshot = s.step(idleInput())!
-    botKills = Math.max(botKills, ...snapshot.players.filter(p => p.bot).map(p => p.kills))
-    if (snapshot.restartAt) ended = true
-    if (snapshot.roundId !== firstRound) { restarted = true; expect(snapshot.players.every(p => p.kills === 0)).toBe(true); break }
+  return {
+    getItem: (k: string) => values.get(k) ?? null,
+    setItem: (k: string, v: string) => {
+      values.set(k, v)
+    },
   }
-  expect(botKills).toBeGreaterThan(0)
-  expect(ended).toBe(true)
-  expect(restarted).toBe(true)
+}
+
+test('pause freezes the simulation and stepping resumes it', () => {
+  const session = new SoloSession('Rook', memory())
+  session.start(0)
+  const before = session.game.time
+  session.pause()
+  for (let i = 0; i < 600; i++) session.step(idleInput())
+  expect(session.game.time).toBe(before)
+  session.resume()
+  session.step(idleInput())
+  expect(session.game.time).toBeGreaterThan(before)
+  session.pause()
+  const paused = session.game.snapshot()
+  for (let i = 0; i < 300; i++) session.step(idleInput())
+  expect(session.game.snapshot()).toEqual(paused)
+})
+
+test('progress starts empty and survives a save', () => {
+  const store = memory()
+  expect(readProgress(store)).toEqual({
+    chapter: 0,
+    completed: false,
+    kills: 0,
+    deaths: 0,
+  })
+  saveProgress(store, { chapter: 3, completed: false, kills: 21, deaths: 2 })
+  expect(readProgress(store)).toEqual({
+    chapter: 3,
+    completed: false,
+    kills: 21,
+    deaths: 2,
+  })
+  store.setItem('crosscut-campaign-v1', '{not json')
+  expect(readProgress(store)).toEqual({
+    chapter: 0,
+    completed: false,
+    kills: 0,
+    deaths: 0,
+  })
+})
+
+test('chapter numbers are clamped to the campaign', () => {
+  const store = memory()
+  saveProgress(store, { chapter: 99, completed: true, kills: 40, deaths: 3 })
+  expect(readProgress(store).chapter).toBe(chapters.length - 1)
+  expect(readProgress(store).completed).toBe(true)
+})
+
+test('clearing a chapter is a stable result for the menu', () => {
+  const store = memory()
+  const session = new SoloSession('Rook', store)
+  session.start(0)
+  for (const actor of session.game.actors.values())
+    if (actor.p.bot) actor.p.health = 0
+  session.step(idleInput())
+  expect(session.game.phase).toBe('cleared')
+  const you = session.game.actors.get('you')!.p
+  saveProgress(store, {
+    chapter: session.game.chapterIndex + 1,
+    completed: false,
+    kills: you.kills,
+    deaths: you.deaths,
+  })
+  expect(readProgress(store).chapter).toBe(1)
+})
+
+test('a hostile left alone with the player eventually draws blood', () => {
+  const session = new SoloSession('Rook', memory())
+  session.start(0)
+  const player = session.game.actors.get('you')!
+  Object.assign(player.p, body(0, 0, 12), {
+    protectedUntil: 0,
+    health: MAX_HEALTH,
+  })
+  const enemy = session.game.actors.get('scav-0')!
+  Object.assign(enemy.p, body(0, 0, 7), { yaw: Math.PI, pitch: 0 })
+  for (let i = 0; i < 360; i++) session.step(idleInput())
+  expect(player.p.health).toBeLessThan(MAX_HEALTH)
+})
+
+test('opponents can navigate between every arena spawn', () => {
+  for (let i = 0; i < spawns.length; i++)
+    for (let j = 0; j < spawns.length; j++)
+      if (i !== j) expect(route(spawns[i], spawns[j]).length).toBeGreaterThan(0)
 })

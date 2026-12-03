@@ -1014,3 +1014,239 @@ kbd {
   background: #1f3434d9;
   color: #e3eadd;
 }
+
+/* --- Story campaign --- */
+.entry {
+  width: 392px;
+}
+.blurb {
+  color: #c6d3c6;
+  font-size: 13.5px;
+  line-height: 1.7;
+  margin: -8px 0 26px;
+  max-width: 345px;
+}
+.chapter-strip {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin-top: 26px;
+}
+.chapter-dot {
+  display: flex;
+  align-items: baseline;
+  gap: 6px;
+  font-size: 10px;
+  color: #93a596;
+  border: 1px solid #e1edd51f;
+  border-radius: 20px;
+  padding: 4px 10px;
+}
+.chapter-dot b {
+  font-weight: 500;
+  color: #7f9484;
+}
+.chapter-dot.done {
+  color: #d9f3a7;
+  border-color: #d9f3a740;
+  background: #d9f3a70d;
+}
+.chapter-dot.done b {
+  color: #d9f3a7;
+}
+.chapter-dot.current {
+  border-color: #d9f3a780;
+  color: #eaf5dd;
+}
+.play-panel .quiet {
+  height: 34px;
+  color: #9fb3a1;
+}
+.story-scrim {
+  background: radial-gradient(ellipse at 32% 18%, #1d3335e6, #0c1a1cf2);
+  z-index: 8;
+}
+.story-card {
+  width: 600px;
+  max-width: calc(100vw - 40px);
+  max-height: calc(100dvh - 48px);
+  overflow-y: auto;
+  padding: 42px 44px 34px;
+  border: 1px solid #ebf4de22;
+  border-radius: 16px;
+  background: linear-gradient(150deg, #243a3a, #172628);
+  box-shadow: 0 30px 120px #0008;
+}
+.story-kicker {
+  font-size: 10.5px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--lime);
+  margin-bottom: 14px;
+}
+.story-card h2 {
+  font-size: 40px;
+  line-height: 1.04;
+  letter-spacing: -1.9px;
+  margin-bottom: 22px;
+}
+.story-body p {
+  color: #c7d4c6;
+  font-size: 14px;
+  line-height: 1.78;
+  margin: 0 0 14px;
+}
+.story-body p:last-child {
+  margin-bottom: 0;
+}
+.objective {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 20px;
+  margin: 26px 0 22px;
+  padding: 14px 16px;
+  border: 1px solid #d9f3a72e;
+  border-radius: 9px;
+  background: #d9f3a709;
+}
+.objective span {
+  font-size: 10px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: #9fb39f;
+}
+.objective strong {
+  font-size: 13px;
+  font-weight: 500;
+  color: #eaf5dd;
+  text-align: right;
+}
+.story-card .primary {
+  margin-top: 2px;
+}
+.story-card .quiet {
+  width: 100%;
+  margin-top: 12px;
+  color: #93a895;
+}
+.chapter-stats {
+  display: flex;
+  gap: 34px;
+  margin: 26px 0 22px;
+  padding: 18px 0;
+  border-top: 1px solid var(--line);
+  border-bottom: 1px solid var(--line);
+}
+.chapter-stats div {
+  display: flex;
+  flex-direction: column;
+  gap: 5px;
+}
+.chapter-stats strong {
+  font-family: 'Space Grotesk Variable', sans-serif;
+  font-size: 26px;
+  font-weight: 500;
+  letter-spacing: -1px;
+}
+.chapter-stats span {
+  font-size: 9.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: #96a898;
+}
+#radio {
+  position: absolute;
+  left: 50%;
+  bottom: 132px;
+  transform: translateX(-50%);
+  max-width: min(620px, 74vw);
+  text-align: center;
+  font-size: 14px;
+  line-height: 1.5;
+  color: #f0f6e6;
+  text-shadow: 0 2px 12px #0c1a1c;
+  padding: 10px 16px;
+  background: #12252a99;
+  border-left: 2px solid var(--lime);
+  border-radius: 3px;
+  opacity: 0;
+  transition: opacity 0.35s;
+  pointer-events: none;
+}
+#radio.visible {
+  opacity: 1;
+}
+#remainingLabel {
+  color: var(--lime);
+  font-size: 12px;
+}
+.log-head,
+.log-row {
+  display: grid;
+  grid-template-columns: 1fr 90px;
+  gap: 12px;
+  align-items: center;
+  padding: 12px 10px;
+  border-top: 1px solid var(--line);
+  font-size: 13px;
+}
+.log-head {
+  font-size: 11px;
+  color: var(--muted);
+  border: 0;
+  padding-top: 0;
+}
+.log-head span:last-child,
+.log-row span:last-child {
+  text-align: right;
+}
+.log-row > span:first-child {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+.log-row small {
+  font-size: 9.5px;
+  color: #93a693;
+  border: 1px solid #e1edd521;
+  border-radius: 20px;
+  padding: 2px 8px;
+}
+.log-row.down {
+  opacity: 0.45;
+}
+.log-row.down span:last-child {
+  color: #e2a887;
+}
+#logCount {
+  color: var(--lime);
+  font-size: 12px;
+}
+.score-dialog {
+  width: 520px;
+}
+.health {
+  width: 168px;
+}
+.health-track {
+  width: 145px;
+}
+#health {
+  font-size: 40px;
+}
+@media (max-width: 700px) {
+  .story-card {
+    padding: 30px 24px 26px;
+  }
+  .story-card h2 {
+    font-size: 30px;
+    letter-spacing: -1.2px;
+  }
+  .chapter-stats {
+    gap: 22px;
+  }
+  .entry {
+    width: calc(100% - 64px);
+  }
+}

@@ -1,7 +1,10 @@
 import { describe, expect, test } from 'bun:test'
-import { body, DT, idleInput, move, validInput } from '../src/shared/physics'
+import { body, idleInput, move, validInput } from '../src/shared/physics'
 import { Game } from '../src/shared/game'
+import { chapters, enemyTypes, MAX_HEALTH } from '../src/shared/campaign'
 import { direction, wallDistance } from '../src/shared/world'
+import { route } from '../src/shared/navigation'
+
 const run = (
   p: ReturnType<typeof body>,
   input: ReturnType<typeof idleInput>,
@@ -9,6 +12,7 @@ const run = (
 ) => {
   for (let n = 0; n < ticks; n++) move(p, input)
 }
+
 describe('movement', () => {
   test('gravity lands and standing remains stable', () => {
     const p = body(0, 5, 12)
@@ -58,104 +62,213 @@ describe('movement', () => {
       expect(validInput({ ...idleInput(), seq: 1, ...patch })).toBe(false)
   })
 })
-describe('combat', () => {
-  function setup() {
-    const g = new Game()
-    g.add('a', 'A')
-    g.add('b', 'B')
-    const a = g.actors.get('a')!,
-      b = g.actors.get('b')!
-    Object.assign(a.p, body(0, 0, 12), {
+
+describe('campaign', () => {
+  const start = (index = 0) => {
+    const game = new Game()
+    game.start(index)
+    return game
+  }
+
+  test('a chapter starts at full health with every hostile alive', () => {
+    const game = start()
+    expect(game.phase).toBe('playing')
+    expect(game.actors.get('you')!.p.health).toBe(MAX_HEALTH)
+    expect(game.actors.get('you')!.p.maxHealth).toBe(MAX_HEALTH)
+    expect(game.remaining).toBe(6)
+    expect(game.total).toBe(6)
+  })
+
+  test('a body shot wounds instead of deleting an enemy', () => {
+    const game = start()
+    const you = game.actors.get('you')!
+    const enemy = game.actors.get('scav-0')!
+    Object.assign(you.p, body(0, 0, 12), {
       yaw: 0,
-      pitch: -0.04,
+      pitch: -0.14,
       protectedUntil: 0,
     })
-    Object.assign(b.p, body(0, 0, 7), { protectedUntil: 0 })
-    a.input = { ...idleInput(), pitch: -0.04 }
-    return { g, a, b }
-  }
-  test('rifle damages, kills and respawns in the simulation', () => {
-    const { g, a, b } = setup()
-    for (let n = 0; n < 3; n++) {
-      g.time += 0.11
-      g.fire(a)
-    }
-    expect(b.p.health).toBe(0)
-    expect(a.p.kills).toBe(1)
-    expect(b.p.deaths).toBe(1)
-    for (let n = 0; n < 150; n++) g.tick()
-    expect(b.p.health).toBe(100)
-    expect(b.p.protectedUntil).toBeGreaterThan(g.time)
+    Object.assign(enemy.p, body(0, 0, 7), {
+      health: enemyTypes.scav.health,
+      protectedUntil: 0,
+    })
+    you.input = { ...idleInput(), pitch: -0.14 }
+    game.fire(you)
+    expect(enemy.p.health).toBe(enemyTypes.scav.health - 26)
+    expect(enemy.p.health).toBeGreaterThan(0)
+    expect(game.remaining).toBe(6)
   })
-  test('walls absorb bullets', () => {
-    const { g, a, b } = setup()
-    Object.assign(a.p, body(-1, 0, 6), { yaw: 0, pitch: 0 })
-    Object.assign(b.p, body(-1, 0, -6))
-    g.fire(a)
-    expect(b.p.health).toBe(100)
-    expect(wallDistance({ x: -1, y: 1.5, z: 6 }, direction(0, 0))).toBeLessThan(
-      10,
-    )
+
+  test('no enemy comes back after it is down', () => {
+    const game = start()
+    const you = game.actors.get('you')!
+    const enemy = game.actors.get('scav-0')!
+    Object.assign(you.p, body(0, 0, 12), { yaw: 0, pitch: 0, protectedUntil: 0 })
+    Object.assign(enemy.p, body(0, 0, 7), {
+      health: 26,
+      protectedUntil: 0,
+    })
+    you.input = { ...idleInput(), pitch: 0 }
+    game.fire(you)
+    expect(enemy.p.health).toBe(0)
+    expect(game.remaining).toBe(5)
+    for (let n = 0; n < 120; n++) game.tick()
+    expect(enemy.p.health).toBe(0)
+    expect(game.remaining).toBe(5)
   })
-  test('knife cannot hit outside its reach', () => {
-    const { g, a, b } = setup()
-    a.p.weapon = 'knife'
-    g.fire(a)
-    expect(b.p.health).toBe(100)
-    b.p.z = 10.5
-    g.fire(a)
-    expect(b.p.health).toBe(35)
+
+  test('a chapter clears only when the last hostile is down', () => {
+    const game = start()
+    for (const actor of game.actors.values())
+      if (actor.p.bot) actor.p.health = 0
+    game.tick()
+    expect(game.phase).toBe('cleared')
+    expect(game.remaining).toBe(0)
   })
-  test('fire rate and ammo enforced through inputs', () => {
-    const { g, a } = setup()
+
+  test('clearing advances the story and restores the player', () => {
+    const game = start()
+    for (const actor of game.actors.values())
+      if (actor.p.bot) actor.p.health = 0
+    game.tick()
+    game.advance()
+    expect(game.chapterIndex).toBe(1)
+    expect(game.phase).toBe('playing')
+    expect(game.actors.get('you')!.p.health).toBe(MAX_HEALTH)
+    expect(game.remaining).toBe(chapters[1].enemies.length)
+  })
+
+  test('going down ends the chapter and retry restores the enemies', () => {
+    const game = start()
+    const you = game.actors.get('you')!
+    const enemy = game.actors.get('scav-0')!
+    Object.assign(you.p, body(0, 0, 12), { health: 1, protectedUntil: 0 })
+    Object.assign(enemy.p, body(0, 0, 7), { yaw: Math.PI, pitch: 0 })
+    enemy.input = { ...idleInput(), yaw: Math.PI }
+    game.fire(enemy)
+    expect(you.p.health).toBe(0)
+    game.tick()
+    expect(game.phase).toBe('dead')
+    expect(you.p.deaths).toBe(1)
+    game.retry()
+    expect(game.phase).toBe('playing')
+    expect(game.actors.get('you')!.p.health).toBe(MAX_HEALTH)
+    expect(game.remaining).toBe(6)
+  })
+
+  test('health recovers slowly when the player is not being hit', () => {
+    const game = start()
+    const you = game.actors.get('you')!
+    you.p.health = 100
+    you.lastDamage = -99
+    game.tick()
+    expect(you.p.health).toBeGreaterThan(100)
+    expect(you.p.health).toBeLessThan(MAX_HEALTH)
+  })
+
+  test('one hostile shot costs a small slice of the health pool', () => {
+    const game = start()
+    const you = game.actors.get('you')!
+    const enemy = game.actors.get('scav-0')!
+    Object.assign(you.p, body(0, 0, 12), {
+      health: MAX_HEALTH,
+      protectedUntil: 0,
+    })
+    Object.assign(enemy.p, body(0, 0, 7), { yaw: Math.PI, pitch: 0 })
+    enemy.input = { ...idleInput(), yaw: Math.PI }
+    game.fire(enemy)
+    const lost = MAX_HEALTH - you.p.health
+    expect(lost).toBeGreaterThan(0)
+    expect(lost).toBeLessThan(24)
+  })
+
+  test('walls absorb bullets in the campaign too', () => {
+    const game = start()
+    const you = game.actors.get('you')!
+    const enemy = game.actors.get('scav-0')!
+    Object.assign(you.p, body(-1, 0, 6), { yaw: 0, pitch: 0, protectedUntil: 0 })
+    Object.assign(enemy.p, body(-1, 0, -6), { health: 90 })
+    you.input = { ...idleInput(), pitch: 0 }
+    game.fire(you)
+    expect(enemy.p.health).toBe(90)
+    expect(wallDistance({ x: -1, y: 1.5, z: 6 }, direction(0, 0))).toBeLessThan(10)
+  })
+
+  test('the knife still has a short reach', () => {
+    const game = start()
+    const you = game.actors.get('you')!
+    const enemy = game.actors.get('scav-0')!
+    Object.assign(you.p, body(0, 0, 12), {
+      yaw: 0,
+      pitch: 0,
+      protectedUntil: 0,
+      weapon: 'knife' as const,
+    })
+    Object.assign(enemy.p, body(0, 0, 7), { health: 90 })
+    you.input = { ...idleInput(), pitch: 0, weapon: 'knife' as const }
+    game.fire(you)
+    expect(enemy.p.health).toBe(90)
+    enemy.p.z = 10.5
+    game.fire(you)
+    expect(enemy.p.health).toBe(90 - 62)
+  })
+
+  test('fire rate and ammo are enforced through the input queue', () => {
+    const game = start()
+    const you = game.actors.get('you')!
     for (let n = 1; n <= 120; n++) {
-      g.enqueue('a', [{ ...idleInput(), seq: n, fire: true }])
-      g.tick()
+      game.enqueue('you', [{ ...idleInput(), seq: n, fire: true }])
+      game.tick()
     }
-    expect(a.p.ammo).toBeGreaterThan(10)
-    expect(a.p.ammo).toBeLessThan(18)
+    expect(you.p.ammo).toBeGreaterThan(10)
+    expect(you.p.ammo).toBeLessThan(18)
   })
-  test('input flooding cannot speed up simulation', () => {
-    const g = new Game()
-    g.add('a', 'A')
-    const a = g.actors.get('a')!
-    Object.assign(a.p, body(0, 0, 12))
-    g.enqueue(
-      'a',
+
+  test('input flooding cannot speed up the simulation', () => {
+    const game = start()
+    const you = game.actors.get('you')!
+    Object.assign(you.p, body(0, 0, 12))
+    game.enqueue(
+      'you',
       Array.from({ length: 100 }, (_, n) => ({
         ...idleInput(),
         seq: n + 1,
         side: 1,
       })),
     )
-    g.tick()
-    expect(a.p.ack).toBe(1)
-    expect(a.queue.length).toBeLessThanOrEqual(11)
-    expect(a.p.x).toBeLessThan(0.1)
+    game.tick()
+    expect(you.p.ack).toBe(1)
+    expect(you.queue.length).toBeLessThanOrEqual(11)
+    expect(you.p.x).toBeLessThan(0.1)
   })
-  test('25 kills ends the round and stats are saved once', () => {
-    const { g, a } = setup()
-    a.p.kills = 25
-    a.earned.kills = 25
-    a.joined = -20
-    const receipts: any[] = []
-    g.onResult = (...r) => receipts.push(r)
-    g.tick()
-    expect(g.restartAt).toBeGreaterThan(g.time)
-    expect(receipts).toHaveLength(1)
-    expect(receipts[0][1]).toEqual({
-      kills: 25,
-      deaths: 0,
-      wins: 1,
-      matches: 1,
-    })
-    for (let n = 0; n < 30; n++) g.tick()
-    expect(receipts).toHaveLength(1)
+})
+
+describe('chapters', () => {
+  test('the campaign runs five chapters with escalating mixes', () => {
+    expect(chapters).toHaveLength(5)
+    expect(chapters.map((c) => c.enemies.length)).toEqual([6, 8, 10, 12, 7])
+    expect(chapters[4].enemies.filter((k) => k === 'foreman')).toHaveLength(1)
+    for (const chapter of chapters) {
+      expect(chapter.story.length).toBeGreaterThan(0)
+      expect(chapter.outro.length).toBeGreaterThan(0)
+      expect(chapter.spawns.length).toBe(chapter.enemies.length)
+      expect(chapter.title.length).toBeGreaterThan(0)
+    }
   })
-  test('spawn protection rejects damage', () => {
-    const { g, a, b } = setup()
-    b.p.protectedUntil = 10
-    g.fire(a)
-    expect(b.p.health).toBe(100)
+
+  test('the finale has a boss with a real health pool', () => {
+    expect(enemyTypes.foreman.health).toBeGreaterThan(enemyTypes.marshal.health * 2)
+    expect(enemyTypes.raider.health).toBeGreaterThan(enemyTypes.scav.health)
+  })
+
+  test('every hostile spawn can be reached from the chapter start', () => {
+    for (const chapter of chapters)
+      for (const spot of chapter.spawns)
+        expect(
+          route(
+            { x: chapter.start.x, y: 0, z: chapter.start.z },
+            { x: spot.x, y: 0, z: spot.z },
+          ).length,
+        ).toBeGreaterThan(0)
   })
 })

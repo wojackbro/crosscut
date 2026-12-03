@@ -1,22 +1,28 @@
 import type { Body, Weapon } from './physics'
 import type { Vec3 } from './world'
+import type { EnemyKind } from './campaign'
+
+export type Phase = 'briefing' | 'playing' | 'cleared' | 'dead' | 'complete'
+
 export type Player = Body & {
   id: string
   name: string
   yaw: number
   pitch: number
   health: number
+  maxHealth: number
   kills: number
   deaths: number
   weapon: Weapon
   ammo: number
   reloadUntil: number
-  respawnAt: number
   protectedUntil: number
   ack: number
   bot: boolean
   shot: number
+  kind?: EnemyKind
 }
+
 export type GameEvent =
   | {
       type: 'shot'
@@ -34,25 +40,23 @@ export type GameEvent =
       weapon: Weapon
       head: boolean
     }
-  | { type: 'round'; winner: string | null }
+  | { type: 'phase'; phase: Phase }
+
 export type Snapshot = {
   type: 'snapshot'
   time: number
-  roundEnds: number
-  restartAt: number
-  roundId: string
+  chapter: number
+  phase: Phase
+  elapsed: number
+  remaining: number
+  total: number
   players: Player[]
   events: GameEvent[]
 }
-export type Stats = {
+
+export type Progress = {
+  chapter: number
+  completed: boolean
   kills: number
   deaths: number
-  wins: number
-  matches: number
 }
-export const emptyStats = (): Stats => ({
-  kills: 0,
-  deaths: 0,
-  wins: 0,
-  matches: 0,
-})

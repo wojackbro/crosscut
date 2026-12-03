@@ -1,43 +1,72 @@
+import { chapters } from './campaign'
 import { Game } from './game'
 import type { Input } from './physics'
-import { emptyStats, type Stats } from './protocol'
-export type Storage = { getItem(key: string): string | null; setItem(key: string, value: string): void }
-const statsKey = 'crosscut-solo-stats-v1'
-export function readStats(storage: Storage): Stats {
-  try {
-    const value = JSON.parse(storage.getItem(statsKey) ?? '{}')
-    const stats = emptyStats()
-    for (const key of Object.keys(stats) as (keyof Stats)[])
-      if (Number.isSafeInteger(value[key]) && value[key] >= 0) stats[key] = value[key]
-    return stats
-  } catch { return emptyStats() }
+import type { Progress } from './protocol'
+
+export type Storage = {
+  getItem(key: string): string | null
+  setItem(key: string, value: string): void
 }
+
+const progressKey = 'crosscut-campaign-v1'
+
+export const emptyProgress = (): Progress => ({
+  chapter: 0,
+  completed: false,
+  kills: 0,
+  deaths: 0,
+})
+
+export function readProgress(storage: Storage): Progress {
+  try {
+    const value = JSON.parse(storage.getItem(progressKey) ?? '{}')
+    const progress = emptyProgress()
+    if (Number.isSafeInteger(value.chapter))
+      progress.chapter = Math.max(
+        0,
+        Math.min(chapters.length - 1, value.chapter),
+      )
+    if (typeof value.completed === 'boolean') progress.completed = value.completed
+    for (const key of ['kills', 'deaths'] as const)
+      if (Number.isSafeInteger(value[key]) && value[key] >= 0)
+        progress[key] = value[key]
+    return progress
+  } catch {
+    return emptyProgress()
+  }
+}
+
+export function saveProgress(storage: Storage, progress: Progress) {
+  storage.setItem(progressKey, JSON.stringify(progress))
+}
+
 export class SoloSession {
   game = new Game()
   paused = true
   private sequence = 0
-  constructor(name: string, storage: Storage) {
-    this.game.add('you', name)
-    for (const name of ['Flint', 'Mica', 'Slate', 'Onyx', 'Jasper'])
-      this.game.add(name.toLowerCase(), name, true)
-    this.game.onResult = (_id, earned) => {
-      const stats = readStats(storage)
-      for (const key of Object.keys(stats) as (keyof Stats)[]) stats[key] += earned[key]
-      storage.setItem(statsKey, JSON.stringify(stats))
-    }
+
+  constructor(name: string, _storage?: Storage) {
+    this.game.setPlayer(name)
   }
+
+  start(chapter: number) {
+    this.game.start(chapter)
+    this.sequence = 0
+    this.paused = false
+  }
+
   step(input: Input) {
     if (this.paused) return
     this.game.enqueue('you', [{ ...input, seq: ++this.sequence }])
     this.game.tick()
     return this.game.snapshot()
   }
-  save() {
-    const player = this.game.actors.get('you')
-    if (player) this.game.save(player, false)
-  }
-  finish() {
+
+  pause() {
     this.paused = true
-    this.game.remove('you')
+  }
+
+  resume() {
+    this.paused = false
   }
 }
