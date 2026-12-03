@@ -84,6 +84,46 @@ test('clearing a chapter is a stable result for the menu', () => {
   expect(readProgress(store).chapter).toBe(1)
 })
 
+test('the player can move and shoot in the chapter after the first', () => {
+  const session = new SoloSession('Rook', memory())
+  session.start(0)
+  for (let i = 0; i < 90; i++)
+    session.step({ ...idleInput(), forward: 1, fire: true })
+  for (const actor of session.game.actors.values())
+    if (actor.p.bot) actor.p.health = 0
+  session.step(idleInput())
+  expect(session.game.phase).toBe('cleared')
+  session.start(1)
+  const you = session.game.actors.get('you')!
+  const before = { x: you.p.x, z: you.p.z, ammo: you.p.ammo }
+  for (let i = 0; i < 90; i++)
+    session.step({ ...idleInput(), forward: 1, fire: true })
+  expect(you.p.ack).toBeGreaterThan(0)
+  expect(Math.hypot(you.p.x - before.x, you.p.z - before.z)).toBeGreaterThan(1)
+  expect(you.p.ammo).toBeLessThan(before.ammo)
+})
+
+test('retrying a chapter does not freeze the player', () => {
+  const session = new SoloSession('Rook', memory())
+  session.start(0)
+  for (let i = 0; i < 60; i++)
+    session.step({ ...idleInput(), forward: 1 })
+  session.game.actors.get('you')!.p.health = 1
+  const enemy = session.game.actors.get('scav-0')!
+  Object.assign(enemy.p, body(0, 0, 7), { yaw: Math.PI, pitch: 0 })
+  const player = session.game.actors.get('you')!
+  Object.assign(player.p, body(0, 0, 12), { health: 1, protectedUntil: 0 })
+  session.game.fire(enemy)
+  session.step(idleInput())
+  expect(session.game.phase).toBe('dead')
+  session.start(session.game.chapterIndex)
+  const before = { x: player.p.x, z: player.p.z }
+  for (let i = 0; i < 90; i++)
+    session.step({ ...idleInput(), forward: 1 })
+  expect(player.p.ack).toBeGreaterThan(0)
+  expect(Math.hypot(player.p.x - before.x, player.p.z - before.z)).toBeGreaterThan(1)
+})
+
 test('a hostile left alone with the player eventually draws blood', () => {
   const session = new SoloSession('Rook', memory())
   session.start(0)

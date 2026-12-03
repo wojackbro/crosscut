@@ -126,6 +126,23 @@ describe('campaign', () => {
     expect(game.remaining).toBe(0)
   })
 
+  test('a new chapter accepts input sequences starting from one again', () => {
+    const game = start()
+    const you = game.actors.get('you')!
+    for (let n = 1; n <= 30; n++) {
+      game.enqueue('you', [{ ...idleInput(), seq: n, forward: 1 }])
+      game.tick()
+    }
+    expect(you.p.ack).toBe(30)
+    for (const actor of game.actors.values())
+      if (actor.p.bot) actor.p.health = 0
+    game.tick()
+    game.advance()
+    game.enqueue('you', [{ ...idleInput(), seq: 1, forward: 1 }])
+    game.tick()
+    expect(you.p.ack).toBe(1)
+  })
+
   test('clearing advances the story and restores the player', () => {
     const game = start()
     for (const actor of game.actors.values())

@@ -152,6 +152,10 @@ export class Game {
     })
     you.lastDamage = -99
     you.spawned = this.time
+    // Session input sequences restart at 1 for every chapter (and every retry),
+    // so the actor must forget the last sequence it accepted.
+    you.lastSeq = 0
+    you.p.ack = 0
     you.queue = []
     you.input = { ...idleInput(), yaw: chapter.start.yaw }
     you.path = []
